@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Calculadora CCTV UTP PRO</title>
+
+<style>
+body{font-family:Arial;background:#f2f4f7;padding:20px;}
+.container{max-width:700px;margin:auto;background:white;padding:25px;border-radius:12px;}
+input,select,button{width:100%;padding:10px;margin:8px 0;}
+button{background:#0077b6;color:white;border:none;}
+.resultado{margin-top:20px;padding:15px;background:#edf6f9;border-radius:10px;}
+.ok{color:green;font-weight:bold;}
+.warn{color:red;font-weight:bold;}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+<h2>Calculadora CCTV UTP (PRO)</h2>
+
+<input type="number" id="distancia" placeholder="Distancia (m)">
+<input type="number" id="watts" placeholder="Potencia (W)">
+
+<select id="voltaje">
+  <option value="12">12V</option>
+  <option value="24">24V</option>
+</select>
+
+<label>Tipo de cable</label>
+<select id="cable">
+  <option value="100">100% cobre</option>
+  <option value="75">CCA 75%</option>
+  <option value="50">CCA 50%</option>
+  <option value="15">CCA 15%</option>
+  <option value="10">CCA 10%</option>
+</select>
+
+<label>Cargador disponible (Amperios)</label>
+<input type="number" step="0.1" id="cargador" placeholder="Ej: 1, 2, 3">
+
+<button onclick="calcular()">Calcular</button>
+
+<div id="resultado" class="resultado" style="display:none;"></div>
+</div>
+
+<script>
+function calcular(){
+
+let d = parseFloat(distancia.value);
+let P = parseFloat(watts.value);
+let V = parseInt(voltaje.value);
+let cable = parseInt(document.getElementById("cable").value);
+let cargador = parseFloat(document.getElementById("cargador").value);
+
+if(isNaN(d) || isNaN(P)){
+  alert("Completa los datos");
+  return;
+}
+
+// ---------------- Corriente
+let I = P / V;
+
+// ---------------- Base por corriente
+let hilos = 0;
+if(I <= 0.5) hilos = 2;
+else if(I <= 1) hilos = 4;
+else if(I <= 1.5) hilos = 6;
+else hilos = 8;
+
+// ---------------- Distancia
+if(d > 50) hilos += 2;
+if(d > 100) hilos += 2;
+
+// ---------------- Cable
+if(cable == 75) hilos += 2;
+if(cable == 50) hilos += 3;
+if(cable == 15) hilos += 4;
+if(cable == 10) hilos += 5;
+
+// ---------------- PAR
+if(hilos % 2 !== 0) hilos++;
+
+// ---------------- Límites
+if(hilos > 8) hilos = 8;
+if(hilos < 2) hilos = 2;
+
+// ---------------- Distribución
+let positivo = hilos / 2;
+let negativo = hilos / 2;
+
+let señal = 2;
+let total = hilos + señal;
+
+// ---------------- Fuente recomendada
+let fuenteCalc = I * 1.5;
+
+// ---------------- Validación cargador
+let estadoFuente = "";
+let msgFuente = "";
+
+if(!isNaN(cargador)){
+  if(cargador < I){
+    estadoFuente = "warn";
+    msgFuente = "⚠ Cargador INSUFICIENTE, la cámara no funcionará correctamente.";
+  }
+  else if(cargador < fuenteCalc){
+    estadoFuente = "warn";
+    msgFuente = "⚠ Cargador justo, puede fallar en modo nocturno (IR).";
+  }
+  else{
+    estadoFuente = "ok";
+    msgFuente = "✔ Cargador adecuado.";
+  }
+}
+
+// ---------------- Validación general
+let estado = "";
+let msg = "";
+
+if(total > 8){
+  estado="warn";
+  msg="⚠ No alcanza un solo cable UTP.";
+}
+else if(V==12 && d>120){
+  estado="warn";
+  msg="⚠ Caída de voltaje alta.";
+}
+else{
+  estado="ok";
+  msg="✔ Configuración funcional.";
+}
+
+if(cable <= 15){
+  msg += "<br>⚠ Cable de muy baja calidad.";
+}
+
+// ---------------- Resultado
+resultado.style.display="block";
+resultado.innerHTML=`
+<b>Corriente:</b> ${I.toFixed(2)} A<br><br>
+
+<b>Hilos energía:</b> ${hilos}<br>
+<b>Positivo (+):</b> ${positivo}<br>
+<b>Negativo (−):</b> ${negativo}<br>
+<b>Video+Audio:</b> 2 hilos<br><br>
+
+<b>Total:</b> ${total}/8<br><br>
+
+<b>Fuente recomendada:</b> ${fuenteCalc.toFixed(2)} A<br>
+
+${!isNaN(cargador) ? `<br><b>Tu cargador:</b> ${cargador} A<br><span class="${estadoFuente}">${msgFuente}</span><br>` : ""}
+
+<br><span class="${estado}">${msg}</span>
+`;
+}
+</script>
+
+</body>
+</html>
